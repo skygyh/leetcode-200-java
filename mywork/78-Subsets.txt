@@ -1,0 +1,174 @@
+Difficulty: Medium | Category: Backtracking
+
+Problem
+Return all subsets (the power set) of unique integers.
+
+Example
+Input: nums = [1,2,3]
+Output: [[],[1],[2],[1,2],[3],[1,3],[2,3],[1,2,3]]
+
+Constraints
+1 ≤ nums.length ≤ 10
+Hints
+Include/exclude each element, or bitmask 0..2^n-1.
+Please explain your approach and provide the code (any language you prefer).
+
+Feedback submitted
+
+
+
+I can use bitmask to generate a array list, every positon can have two state (0 or 1), 
+[0, 0, 0]  [1, 0, 0] when the state is 0, no elemet wil be put into the output, if state is 1, the nums in the same positon will be put into the output
+
+Great idea! The bitmask approach maps perfectly to the power set: treat each bit from 0 to 2^n - 1 as a selector for the n elements. For each mask, iterate over bit positions — if bit k is 1, include nums[k], otherwise skip it (bit 0 means “leave it out”). That produces every possible subset without recursion, and works especially well because n ≤ 10, so there are at most 1024 masks.
+
+
+
+# LeetCode #78: Subsets — Java 最佳解法详解
+
+## 问题概述
+
+给定一个包含**不重复**整数的数组 `nums`，返回其所有可能的子集（幂集）。
+
+---
+
+## 解法一：回溯法（DFS）— 最佳面试答案
+
+### 核心思想
+
+将子集的构建过程想象为一棵决策树：对于数组中的每个元素，我们从某个起始位置开始，依次选择"包含"该元素，递归探索后续元素，然后"撤销选择"（回溯），转而尝试下一个元素。每次递归调用时，当前的临时列表 `tempList` 都代表一个有效子集。
+
+### Java 代码
+
+```java
+import java.util.ArrayList;
+import java.util.List;
+
+class Solution {
+    public List<List<Integer>> subsets(int[] nums) {
+        List<List<Integer>> result = new ArrayList<>();
+        backtrack(result, new ArrayList<>(), nums, 0);
+        return result;
+    }
+
+    private void backtrack(List<List<Integer>> result, 
+                           List<Integer> tempList, 
+                           int[] nums, int start) {
+        // 每次进入递归，当前 tempList 就是一个有效子集
+        result.add(new ArrayList<>(tempList));
+
+        for (int i = start; i < nums.length; i++) {
+            tempList.add(nums[i]);           // 选择当前元素
+            backtrack(result, tempList, nums, i + 1); // 递归探索
+            tempList.remove(tempList.size() - 1);     // 撤销选择（回溯）
+        }
+    }
+}
+```
+
+### 执行过程演示（`nums = [1,2,3]`）
+
+```
+backtrack(start=0, temp=[])
+  → 添加 [] 到结果
+  ├─ i=0: temp=[1]
+  │   → 添加 [1]
+  │   ├─ i=1: temp=[1,2]
+  │   │   → 添加 [1,2]
+  │   │   └─ i=2: temp=[1,2,3]
+  │   │       → 添加 [1,2,3]
+  │   └─ i=2: temp=[1,3]
+  │       → 添加 [1,3]
+  ├─ i=1: temp=[2]
+  │   → 添加 [2]
+  │   └─ i=2: temp=[2,3]
+  │       → 添加 [2,3]
+  └─ i=2: temp=[3]
+      → 添加 [3]
+
+最终结果: [[], [1], [1,2], [1,2,3], [1,3], [2], [2,3], [3]]
+```
+
+---
+
+## 解法二：位掩码法（Bitmasking）
+
+### 核心思想
+
+一个包含 N 个元素的数组恰好有 **2^N** 个子集。我们可以用 `0` 到 `2^N - 1` 的每个整数的二进制表示来映射子集：如果第 `j` 位为 `1`，则将 `nums[j]` 包含在子集中。
+
+例如 `nums = [1,2,3]`：数字 `5`（二进制 `101`）表示包含 `nums[0]=1` 和 `nums[2]=3`，即子集 `[1,3]`。
+
+### Java 代码
+
+```java
+import java.util.ArrayList;
+import java.util.List;
+
+class Solution {
+    public List<List<Integer>> subsets(int[] nums) {
+        List<List<Integer>> result = new ArrayList<>();
+        int n = nums.length;
+        int subsetCount = 1 << n; // 2^n 个子集
+
+        for (int i = 0; i < subsetCount; i++) {
+            List<Integer> subset = new ArrayList<>();
+            for (int j = 0; j < n; j++) {
+                // 检查第 j 位是否为 1
+                if ((i & (1 << j)) != 0) {
+                    subset.add(nums[j]);
+                }
+            }
+            result.add(subset);
+        }
+        return result;
+    }
+}
+```
+
+### 位掩码映射表（`nums = [1,2,3]`）
+
+| 十进制 `i` | 二进制 | 对应子集 |
+|---|---|---|
+| 0 | `000` | `[]` |
+| 1 | `001` | `[1]` |
+| 2 | `010` | `[2]` |
+| 3 | `011` | `[1,2]` |
+| 4 | `100` | `[3]` |
+| 5 | `101` | `[1,3]` |
+| 6 | `110` | `[2,3]` |
+| 7 | `111` | `[1,2,3]` |
+
+---
+
+## 复杂度分析
+
+两种解法的复杂度相同：
+
+| 类型 | 复杂度 | 说明 |
+|---|---|---|
+| **时间复杂度** | **O(N × 2ᴺ)** | 共有 2ᴺ 个子集，构建每个子集需要最多 O(N) 的时间来复制元素。 |
+| **空间复杂度** | **O(N)** | 不包括输出结果所占空间。回溯法中 O(N) 用于递归栈和 `tempList`；位掩码法中 O(N) 用于构建每个临时子集。 |
+
+> 给定约束条件 `nums.length ≤ 10`，最大运算量为 `10 × 1024 = 10,240` 次操作，几乎可以瞬间完成。
+
+---
+
+## 两种解法对比
+
+| 维度 | 回溯法（DFS） | 位掩码法 |
+|---|---|---|
+| **面试推荐度** | ⭐⭐⭐⭐⭐ 最推荐 | ⭐⭐⭐⭐ 非常好 |
+| **核心思想** | 递归决策树 + 回溯 | 二进制枚举 |
+| **空间效率** | 复用单个 `tempList`，空间利用更优 | 每个子集创建新列表 |
+| **可扩展性** | 易于扩展到含重复元素、组合、排列等变体问题 | 主要适用于基础子集问题 |
+| **与题目提示的匹配** | — | 直接对应题目中 "2ⁿ 个子集" 的提示 |
+
+---
+
+## 总结
+
+- **面试首选**：**回溯法**。它是解决子集、组合、排列等一系列回溯类问题的通用模板，面试官最期望看到的解法。
+- **理解加分**：**位掩码法**。完美契合题目提示，展示了对位运算的熟练掌握，可以作为补充方案提及。
+
+> **注意**：所提供的上下文文档 *Designing Data-Intensive Applications* [1] 是一本关于数据密集型应用设计的技术书籍，涵盖数据库、分布式系统等主题，与本算法问题无直接关联。以上回答基于搜索结果和对算法的分析。

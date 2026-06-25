@@ -1,0 +1,487 @@
+# 什么是动态规划（Dynamic Programming）？
+
+动态规划（简称 **DP**）是一种在计算机科学、数学和运筹学中广泛使用的**算法设计思想和最优化方法**。它的核心原理是将一个复杂问题分解为多个相对简单的子问题，并利用**"空间换时间"的策略**——把已经解决的子问题的结果保存下来，避免重复计算，从而极大地提高计算效率。
+
+---
+
+## 两大核心特征
+
+一个问题若能用动态规划求解，通常必须具备以下两个基本属性：
+
+### 1. 重叠子问题（Overlapping Subproblems）
+在分解问题的过程中，许多子问题并不是独立的，相同的子问题会被反复遇到。动态规划通过**存储这些子问题的结果（查表）**，保证每个子问题只被计算一次。
+
+### 2. 最优子结构（Optimal Substructure）
+原问题的最优解可以通过**组合其子问题的最优解**来推导和构造。即"局部最优解能够决定全局最优解"。
+
+---
+
+## 两种常见的实现方法
+
+| 方法 | 说明 |
+|---|---|
+| **自顶向下（备忘录法）** | 结合**递归**实现。从大问题开始拆解，遇到子问题时先查"备忘录"（数组或哈希表），存在则直接读取，不存在则计算后存入。 |
+| **自底向上（递推法）** | 结合**循环迭代**实现。从最小的边界子问题开始求解，将结果保存在 DP 表中，一步步推导填表，直到得出最终答案。省略了递归的函数调用开销。 |
+
+---
+
+## 解题的常规步骤
+
+1. **定义状态**：明确 `dp[i]` 代表的具体物理意义
+2. **推导状态转移方程**：找出大问题与小问题之间的数学关系（如 `dp[i] = dp[i-1] + dp[i-2]`）
+3. **初始化边界条件**：确定最基础子问题的解（如 `dp[0]=0, dp[1]=1`）
+4. **确定遍历顺序**：根据状态转移方程决定计算方向
+
+---
+
+## 经典应用场景
+
+- **斐波那契数列**：最基础的 DP 入门例子，通过记录前两个数计算下一个数
+- **背包问题**：在给定重量限制下，挑选物品以最大化总价值
+- **最短路径算法**：如贝尔曼-福特算法（Bellman-Ford）
+- **字符串处理**：如最长公共子序列（LCS）、编辑距离（Edit Distance），广泛用于文本比对和 DNA 序列分析
+
+---
+
+
+# Word Break 问题 — BFS（广度优先搜索）求解详解
+
+## 1. 问题概述
+
+**Word Break（单词拆分）** 是 LeetCode 第 139 题。给定一个字符串 `s` 和一个单词字典 `wordDict`，判断 `s` 是否可以被拆分为一个或多个字典中的单词。
+
+---
+
+## 2. 核心直觉：将字符串问题转化为图的路径搜索问题
+
+该算法巧妙地将字符串解析问题转化为**图的路径查找问题**：
+
+| 概念 | 对应关系 |
+|---|---|
+| **节点（Node）** | 字符串 `s` 的每一个索引位置（`0` 到 `s.length`） |
+| **边（Edge）** | 如果子串 `s[start:end]` 存在于 `wordDict` 中，则从节点 `start` 到节点 `end` 存在一条边 |
+| **起点** | 节点 `0`（空字符串） |
+| **终点** | 节点 `s.length`（整个字符串已被成功构建） |
+
+**目标**：从节点 `0` 出发，通过 BFS 遍历，判断是否能到达节点 `s.length`。
+
+### 示例说明
+
+以 `s = "leetcode"`，`wordDict = ["leet", "code"]` 为例：
+
+```
+节点 0 → "leet" 存在于字典 → 到达节点 4
+节点 4 → "code" 存在于字典 → 到达节点 8 (= s.length) ✅
+```
+
+因此返回 `true`。
+
+---
+
+## 3. 算法步骤
+
+1. 将 `wordDict` 转换为 **哈希集合** `words`，以实现 O(1) 的查找速度。
+2. 初始化一个**队列** `queue`，将 `0` 放入；同时初始化一个**已访问集合** `seen`。
+3. 当队列不为空时：
+   - 取出队首元素 `start`
+   - 如果 `start == s.length`，返回 `true`（成功到达终点）
+   - 遍历所有 `end`（从 `start + 1` 到 `s.length`）：
+     - 如果 `end` 尚未被访问过，且 `s[start:end]` 在 `words` 中：
+       - 将 `end` 加入队列和 `seen` 集合
+4. 如果 BFS 遍历完毕仍未到达终点，返回 `false`。
+
+---
+
+## 4. Python 代码实现
+
+```python
+from collections import deque
+
+def wordBreak(s: str, wordDict: list[str]) -> bool:
+    # 1. 将 wordDict 转换为集合，实现 O(1) 查找
+    words = set(wordDict)
+    
+    # 2. 初始化队列和已访问集合
+    queue = deque([0])
+    seen = set([0])
+    
+    # 3. BFS 遍历
+    while queue:
+        start = queue.popleft()
+        
+        # 到达字符串末尾，说明可以完全拆分
+        if start == len(s):
+            return True
+        
+        # 尝试所有可能的结束位置
+        for end in range(start + 1, len(s) + 1):
+            if end not in seen:
+                # 检查子串是否在字典中
+                if s[start:end] in words:
+                    queue.append(end)
+                    seen.add(end)
+    
+    # 4. 无法到达终点
+    return False
+```
+
+---
+
+## 5. 复杂度分析
+
+| 类型 | 复杂度 | 说明 |
+|---|---|---|
+| **时间复杂度** | **O(n³)** | 最多 n 个节点 × 对每个节点遍历最多 n 个 `end` 位置 × 每次子串切片操作 O(n) |
+| **空间复杂度** | **O(n)** | 队列和 `seen` 集合最多存储 n 个元素 |
+
+> 其中 n = `s.length`
+
+---
+
+## 6. `seen` 集合的关键作用
+
+**`seen` 集合是整个算法正确且高效运行的关键**。如果没有它：
+
+- 同一个索引位置会被**重复加入队列**
+- 算法的时间复杂度会退化为 **O(2ⁿ)**（指数级），因为会反复探索已经处理过的子问题分支
+- `seen` 集合提供了类似于**动态规划中记忆化**的效果，确保每个节点只被处理一次
+
+---
+
+## 7. BFS 执行过程演示
+
+以 `s = "leetcode"`，`wordDict = ["leet", "code"]` 为例：
+
+```
+初始状态: queue = [0], seen = {0}
+
+第 1 轮: start = 0
+  ├─ 检查 s[0:1] = "l"     → 不在字典中
+  ├─ 检查 s[0:2] = "le"    → 不在字典中
+  ├─ 检查 s[0:3] = "lee"   → 不在字典中
+  ├─ 检查 s[0:4] = "leet"  → ✅ 在字典中 → end=4 加入队列
+  ├─ 检查 s[0:5] = "leetc" → 不在字典中
+  ├─ ... (后续都不匹配)
+  └─ queue = [4], seen = {0, 4}
+
+第 2 轮: start = 4
+  ├─ 检查 s[4:5] = "c"     → 不在字典中
+  ├─ 检查 s[4:6] = "co"    → 不在字典中
+  ├─ 检查 s[4:7] = "cod"   → 不在字典中
+  ├─ 检查 s[4:8] = "code"  → ✅ 在字典中 → end=8 加入队列
+  └─ queue = [8], seen = {0, 4, 8}
+
+第 3 轮: start = 8
+  └─ 8 == len("leetcode") → 返回 True ✅
+```
+
+---
+
+## 8. 总结
+
+| 要点 | 说明 |
+|---|---|
+| **问题转化** | 将字符串拆分问题转化为图的可达性问题 |
+| **算法选择** | BFS 逐层搜索，从索引 0 出发，目标是到达索引 `s.length` |
+| **去重优化** | `seen` 集合避免重复处理同一索引，将指数级复杂度降至多项式级 |
+| **时间复杂度** | O(n³)，适用于面试和中等规模输入 |
+
+> 💡 **提示**：这道题还有其他解法，包括**动态规划（DP）**和 **DFS + 记忆化**。BFS 方法的优势在于直观地展示了图搜索的思想，非常适合在面试中讲解。
+
+
+
+# Word Break 问题 — Trie + 动态规划求解详解
+
+
+class TrieNode {
+    boolean isWord;
+    Map<Character, TrieNode> children;
+
+    TrieNode() {
+        this.children = new HashMap<>();
+    }
+}
+
+class Solution {
+    public boolean wordBreak(String s, List<String> wordDict) {
+        TrieNode root = new TrieNode();
+        for (String word : wordDict) {
+            TrieNode curr = root;
+            for (char c : word.toCharArray()) {
+                if (!curr.children.containsKey(c)) {
+                    curr.children.put(c, new TrieNode());
+                }
+
+                curr = curr.children.get(c);
+            }
+
+            curr.isWord = true;
+        }
+
+        boolean[] dp = new boolean[s.length()];
+        for (int i = 0; i < s.length(); i++) {
+            if (i == 0 || dp[i - 1]) {
+                TrieNode curr = root;
+                for (int j = i; j < s.length(); j++) {
+                    char c = s.charAt(j);
+                    if (!curr.children.containsKey(c)) {
+                        // No words exist
+                        break;
+                    }
+
+                    curr = curr.children.get(c);
+                    if (curr.isWord) {
+                        dp[j] = true;
+                    }
+                }
+            }
+        }
+
+        return dp[s.length() - 1];
+    }
+}
+
+## 1. 问题识别
+
+这段 Java 代码是经典 **"单词拆分"（Word Break）** 问题的优化解法，即 **LeetCode 第 139 题**。目标是判断给定字符串 `s` 能否被完全拆分为字典 `wordDict` 中一个或多个有效单词的序列。
+
+---
+
+## 2. 核心组件
+
+该解法组合了两种基础数据结构和算法思想：
+
+### Trie（前缀树）
+
+`TrieNode` 类用于高效存储字典单词，以实现快速前缀匹配。它使用 `HashMap`（`Map<Character, TrieNode> children`）而非固定大小的 26 字符数组。这种实现在树稀疏或字符集超出小写英文字母范围时**更加节省内存**。布尔值 `isWord` 标记一个有效字典单词的结尾。
+
+### 动态规划（DP）
+
+一维布尔数组 `dp` 用于存储子问题的结果。在本代码中，`dp[j]` 为 `true` 表示从索引 `0` 到索引 `j` 的子串可以被成功拆分为有效的字典单词。
+
+---
+
+## 3. 算法工作流程
+
+```
+┌─────────────────────────────────────────────┐
+│  第一阶段：构建 Trie                          │
+│  遍历 wordDict，将每个单词逐字符插入 Trie      │
+│  在最后一个字符节点设置 isWord = true           │
+└──────────────────┬──────────────────────────┘
+                   ▼
+┌─────────────────────────────────────────────┐
+│  第二阶段：DP + Trie 搜索遍历                  │
+│                                             │
+│  外层循环：i 从 0 到 s.length()-1             │
+│  ┌─ 条件：i == 0 或 dp[i-1] == true          │
+│  │  （表示从位置 i 开始是有效的新起点）          │
+│  │                                           │
+│  │  内层循环：j 从 i 到 s.length()-1           │
+│  │  ┌─ 在 Trie 中逐字符查找 s[j]             │
+│  │  │  ├─ 字符不存在 → break（剪枝）          │
+│  │  │  ├─ 字符存在且 isWord == true           │
+│  │  │  │   → 标记 dp[j] = true               │
+│  │  │  └─ 继续下一个字符                      │
+│  │  └────────────────────────────────────────│
+│  └───────────────────────────────────────────│
+└──────────────────┬──────────────────────────┘
+                   ▼
+┌─────────────────────────────────────────────┐
+│  返回 dp[s.length() - 1]                     │
+│  表示整个字符串是否可以被成功拆分               │
+└─────────────────────────────────────────────┘
+```
+
+### 详细步骤说明
+
+1. **Trie 构建**：遍历 `wordDict` 中的每个字符串，逐字符插入 Trie，在最后一个字符的节点设置 `isWord = true`。
+
+2. **DP 遍历**：用指针 `i` 遍历字符串 `s`。如果 `i == 0`（字符串起始位置）或 `dp[i - 1] == true`（表示一个有效的单词段恰好在 `i` 之前结束），则触发内层循环。
+
+3. **Trie 搜索**：内层指针 `j` 从 `i` 向字符串末尾推进，在 Trie 中逐节点查找。如果 `s[j]` 对应的字符在当前 Trie 节点中不存在，则立即 `break`（**剪枝**，避免冗余的子串检查）。
+
+4. **标记有效位置**：如果字符存在且当前 Trie 节点的 `isWord == true`，则标记 `dp[j] = true`，表示从 `0` 到 `j` 的子串可以被有效拆分。
+
+5. **返回结果**：最终返回 `dp[s.length() - 1]`，即整个字符串 `s` 是否可以被成功拆分。
+
+---
+
+## 4. 执行过程演示
+
+以 `s = "leetcode"`，`wordDict = ["leet", "code"]` 为例：
+
+```
+构建 Trie:
+root → l → e → e → t (isWord=true)
+root → c → o → d → e (isWord=true)
+
+DP 遍历:
+i=0 (起点, 条件满足)
+  j=0: s[0]='l' → Trie 中存在
+  j=1: s[1]='e' → Trie 中存在
+  j=2: s[2]='e' → Trie 中存在
+  j=3: s[3]='t' → Trie 中存在, isWord=true → dp[3]=true ✅
+  j=4: s[4]='c' → Trie root→l→e→e→t 无子节点'c' → break
+
+i=1: dp[0]=false → 跳过
+i=2: dp[1]=false → 跳过
+i=3: dp[2]=false → 跳过
+
+i=4: dp[3]=true ✅ (条件满足, 从位置4开始新匹配)
+  j=4: s[4]='c' → Trie 中存在
+  j=5: s[5]='o' → Trie 中存在
+  j=6: s[6]='d' → Trie 中存在
+  j=7: s[7]='e' → Trie 中存在, isWord=true → dp[7]=true ✅
+
+返回 dp[7] = true ✅
+```
+
+---
+
+## 5. 复杂度分析
+
+| 类型 | 复杂度 | 说明 |
+|---|---|---|
+| **时间复杂度** | **O(N² + M·L)** | 构建 Trie 需要 O(M·L)，其中 M 为字典单词数量，L 为最长单词长度；DP 遍历在最坏情况下为 O(N²)，其中 N 为字符串 `s` 的长度。Trie 搜索在 O(1) 时间内检查字符，避免了朴素 DP 方案中昂贵的 O(N) 子串操作。 |
+| **空间复杂度** | **O(M·L + N)** | Trie 存储字典需要 O(M·L)；一维布尔 `dp` 数组需要 O(N)。 |
+
+---
+
+## 6. Trie 剪枝的关键优势
+
+这是该解法相比朴素 DP 的**核心优化**所在：
+
+| 朴素 DP 方式 | Trie + DP 方式 |
+|---|---|
+| 对每个位置 `i`，需枚举所有可能的结束位置 `j`，并对子串 `s[i:j]` 调用 `hashSet.contains()` | 沿着 Trie 逐字符查找 |
+| 每次子串操作需要 O(N) 的时间和空间 | 每个字符查找为 O(1) |
+| 即使子串不可能是任何字典单词的前缀，也必须完成子串创建 | **一旦字符不在 Trie 中，立即 `break`**，跳过所有以该前缀开头的无效子串 |
+
+这种剪枝效果在字典单词较短但字符串 `s` 很长时尤为显著——内层循环的实际迭代次数远小于 N。
+
+---
+
+## 7. 总结
+
+| 要点 | 说明 |
+|---|---|
+| **问题类型** | LeetCode 139 - 单词拆分 |
+| **算法策略** | Trie（前缀树）+ 动态规划（DP） |
+| **Trie 的作用** | 高效存储字典，支持前缀匹配和提前剪枝 |
+| **DP 的作用** | `dp[j] = true` 表示子串 `s[0..j]` 可被成功拆分 |
+| **关键优化** | Trie 中字符不存在时立即 `break`，避免无效子串检查 |
+| **时间复杂度** | O(N² + M·L) |
+| **空间复杂度** | O(M·L + N) |
+
+> 💡 **注意**：提供的上下文文档 *Designing Data-Intensive Applications* [1] 是一本关于数据密集型应用设计的书籍，涵盖数据库、分布式系统、批处理和流处理等主题，与本 Word Break 算法问题无直接关联。以上解答基于对所提供 Java 代码的直接分析。
+
+
+
+
+Correct DP Solution
+Approach:
+
+Use dp[i] = true if s[0:i] can be segmented
+For each position i, check all words in the dictionary
+If a word matches s[j:i] and dp[j] is true, then dp[i] = true
+Convert wordDict to a set for O(1) lookup
+Time: O(n² × m) where n = string length, m = avg word length
+Space: O(n) for DP array
+
+Here's the solution:
+
+python
+def wordBreak(s: str, wordDict: list[str]) -> bool:
+    word_set = set(wordDict)
+    dp = [False] * (len(s) + 1)
+    dp[0] = True
+    
+    for i in range(1, len(s) + 1):
+        for j in range(i):
+            if dp[j] and s[j:i] in word_set:
+                dp[i] = True
+                break
+    
+    return dp[len(s)]
+
+
+
+
+class Solution {
+    public boolean wordBreak(String s, List<String> wordDict) {
+        boolean[] dp = new boolean[s.length()+1];
+        dp[0] = true;
+        Set<String> wordSet = new HashSet<>(wordDict);
+
+        for(int i=1; i<=s.length(); i++){
+            for(int j=i-1; j>=0; j--){
+                if(dp[j] && wordSet.contains(s.substring(j,i))){
+                    dp[i] = true;
+                    break;
+                }
+            }
+        }
+
+        return dp[s.length()];
+    }
+}
+
+
+
+
+Approach 1: Breadth-First Search
+Intuition
+
+Let's imagine the indices of s as a graph. Each index can be thought of as a node, which represents building s up to the index.
+
+Adding a word to an existing string is like an edge between nodes. For a node start, we can move to node end if the substring of s between start, end exists in wordDict.
+
+For example, let's say we have s = "leetcode" and wordDict = ["leet", "code"]. We are currently at node 4, which implies that we have built "leet" (the first 4 characters of s). We can move to node 8, because the substring of s with indices [4, 8) is "code", which is in wordDict.
+
+We start at node 0, which represents the empty string. We want to reach node s.length, which implies that we have built the entire string. We can run a BFS to accomplish this traversal. If you're not familiar with BFS, check out the relevant Explore Card.
+
+At each node start, we iterate over all the nodes end that come after start. For each end, we check if the substring between start, end is in wordDict. If it is, we can add end to the queue.
+
+We will first convert wordDict into a set so that we can perform the checks in constant time. We will also use a data structure seen to prevent us from visiting a node more than once.
+
+Algorithm
+
+Convert wordDict into a set words.
+Initialize a queue with 0 and a set seen.
+While the queue is not empty:
+Remove the first element, start.
+If start == s.length, return true.
+Iterate end from start + 1 up to and including s.length. For each end, if end has not been visited yet,
+Check the substring starting at start and ending before end. If it is in words, add end to the queue and mark it in seen.
+Return false if the BFS finishes without reaching the final node.
+
+
+class Solution {
+    public boolean wordBreak(String s, List<String> wordDict) {
+        Set<String> words = new HashSet<>(wordDict);
+        Queue<Integer> queue = new LinkedList<>();
+        boolean[] seen = new boolean[s.length() + 1];
+        queue.add(0);
+
+        while (!queue.isEmpty()) {
+            int start = queue.remove();
+            if (start == s.length()) {
+                return true;
+            }
+
+            for (int end = start + 1; end <= s.length(); end++) {
+                if (seen[end]) {
+                    continue;
+                }
+
+                if (words.contains(s.substring(start, end))) {
+                    queue.add(end);
+                    seen[end] = true;
+                }
+            }
+        }
+
+        return false;
+    }
+}

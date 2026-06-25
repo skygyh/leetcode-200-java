@@ -1,0 +1,308 @@
+LeetCode #437: Path Sum III
+Difficulty: Medium | Category: Tree
+
+Problem
+Count paths in a binary tree where the sum equals targetSum. Paths can start and end anywhere but must go downward.
+
+Example
+Input: root = [10,5,-3,3,2,null,11,3,-2,null,1], targetSum = 8
+Output: 3
+
+Constraints
+0 ≤ number of nodes ≤ 1000
+Hint
+Use DFS with prefix sums tracked in a hash map to count valid paths efficiently.
+
+
+# Path Sum III — 最优 Java 解法详解
+
+## 问题概述
+
+**Path Sum III（路径总和 III）** 是 LeetCode 第 437 题。给定一棵二叉树和一个目标值 `targetSum`，计算树中有多少条**向下方向**的路径，其节点值之和恰好等于 `targetSum`。路径不要求从根节点开始，也不要求到叶节点结束，但方向必须是从父节点到子节点。
+
+---
+
+## 核心思想：前缀和 + DFS（最优解）
+
+### 直觉来源
+
+该方法与经典的**"子数组和等于 K"（LeetCode 560）**完全相同的逻辑，只是将其从一维数组搬到了树的向下路径上。
+
+**核心公式**：当我们从根节点向下遍历到当前节点时，维护一个 `currentSum`（从根到当前节点的路径和）。如果在之前的某个祖先节点处，前缀和为 `currentSum - targetSum`，那就意味着从那个祖先节点的下一个节点到当前节点之间存在一条有效路径，其和恰好为 `targetSum`。
+
+我们用一个 **HashMap** 来记录从根到当前节点的路径上，每个前缀和出现的次数。
+
+---
+
+## Java 代码实现
+
+```java
+import java.util.HashMap;
+import java.util.Map;
+
+class Solution {
+    public int pathSum(TreeNode root, int targetSum) {
+        // Map: (prefixSum, frequency)
+        Map<Long, Integer> prefixMap = new HashMap<>();
+
+        // 前缀和为 0 出现 1 次（处理从根节点开始的路径）
+        prefixMap.put(0L, 1);
+
+        return dfs(root, 0L, targetSum, prefixMap);
+    }
+
+    private int dfs(TreeNode node, long currentSum,
+                    int targetSum, Map<Long, Integer> prefixMap) {
+        if (node == null) {
+            return 0;
+        }
+
+        // 1. 更新从根到当前节点的路径和
+        currentSum += node.val;
+
+        // 2. 查找是否存在 (currentSum - targetSum) 的前缀和
+        //    如果存在，说明从那个位置到当前节点的路径和 == targetSum
+        int count = prefixMap.getOrDefault(currentSum - targetSum, 0);
+
+        // 3. 将当前路径和加入 map，供子节点使用
+        prefixMap.put(currentSum,
+                      prefixMap.getOrDefault(currentSum, 0) + 1);
+
+        // 4. 递归遍历左右子树
+        count += dfs(node.left, currentSum, targetSum, prefixMap);
+        count += dfs(node.right, currentSum, targetSum, prefixMap);
+
+        // 5. 回溯：移除当前路径和，防止影响其他分支
+        prefixMap.put(currentSum, prefixMap.get(currentSum) - 1);
+
+        return count;
+    }
+}
+```
+
+> **注意**：使用 `long` 类型存储前缀和，以防止节点值较大时发生整数溢出。
+
+---
+
+## 算法执行过程演示
+
+以题目示例为例：`root = [10,5,-3,3,2,null,11,3,-2,null,1]`，`targetSum = 8`
+
+```
+          10
+         /  \
+        5   -3
+       / \    \
+      3   2   11
+     / \   \
+    3  -2   1
+```
+
+**找到的 3 条路径**：
+
+| 路径 | 节点值 | 总和 |
+|---|---|---|
+| 5 → 3 | 5 + 3 | 8 ✅ |
+| 5 → 2 → 1 | 5 + 2 + 1 | 8 ✅ |
+| -3 → 11 | -3 + 11 | 8 ✅ |
+
+### DFS 遍历过程（关键步骤）
+
+```
+dfs(10): currentSum=10, 查找 10-8=2 → 不存在, count=0
+  dfs(5): currentSum=15, 查找 15-8=7 → 不存在, count=0
+    dfs(3): currentSum=18, 查找 18-8=10 → 存在! count=1
+      这条路径是: 5→3 (从 prefixSum=10 之后到当前节点)
+      dfs(3): currentSum=21, 查找 21-8=13 → 不存在
+      dfs(-2): currentSum=16, 查找 16-8=8 → 不存在
+    dfs(2): currentSum=17, 查找 17-8=9 → 不存在
+      dfs(1): currentSum=18, 查找 18-8=10 → 存在! count=1
+        这条路径是: 5→2→1 (从 prefixSum=10 之后到当前节点)
+  dfs(-3): currentSum=7, 查找 7-8=-1 → 不存在
+    dfs(11): currentSum=18, 查找 18-8=10 → 存在! count=1
+      这条路径是: -3→11 (从 prefixSum=10 之后到当前节点)
+
+总计: 3 条路径
+```
+
+---
+
+## 回溯步骤的关键作用
+
+```
+          10
+         /  \
+       [A]  [B]
+```
+
+**为什么必须回溯（第 5 步）？**
+
+因为路径只能向下，不能跨分支。当我们完成左子树 `[A]` 的遍历后，左子树中积累的前缀和对右子树 `[B]` 是无效的。如果不移除，右子树中的节点可能会错误地匹配到左子树中的前缀和，导致计算出一条实际上跨越两个分支的"路径"——这违反了"路径只能向下"的约束。
+
+回溯操作 `prefixMap.put(currentSum, prefixMap.get(currentSum) - 1)` 确保了每个节点的前缀和只在其自身的祖先-后代路径上有效。
+
+---
+
+## 复杂度分析
+
+| 类型 | 复杂度 | 说明 |
+|---|---|---|
+| **时间复杂度** | **O(N)** | 每个节点仅访问一次。HashMap 的 `get` 和 `put` 操作平均为 O(1)。 |
+| **空间复杂度** | **O(N)** | 最坏情况下（树退化为链表），递归栈深度为 N，HashMap 中最多存储 N 个不同的前缀和。 |
+
+---
+
+## 与暴力解法的对比
+
+| 方法 | 时间复杂度 | 空间复杂度 | 说明 |
+|---|---|---|---|
+| **暴力法**（从每个节点出发做 DFS） | O(N²) | O(N) | 对每个节点都启动一次完整的向下搜索 |
+| **前缀和 + DFS**（本解法） | **O(N)** | O(N) | 一次遍历，利用 HashMap 实现 O(1) 查找 |
+
+---
+
+## 总结
+
+| 要点 | 说明 |
+|---|---|
+| **算法** | 前缀和 + DFS + 回溯 |
+| **核心公式** | 若 `currentSum - targetSum` 存在于前缀和 Map 中，则找到有效路径 |
+| **为什么用 `long`** | 防止节点值累加后整数溢出 |
+| **为什么要回溯** | 防止不同分支的前缀和互相干扰，确保路径只能向下 |
+| **时间复杂度** | O(N) — 最优 |
+| **类似问题** | LeetCode 560（子数组和等于 K）— 完全相同的前缀和思想 |
+
+
+
+import java.util.LinkedList;
+import java.util.Queue;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
+
+class TreeNode {
+    int val;
+    TreeNode left;
+    TreeNode right;
+    TreeNode(int val) {
+        this.val = val;
+    }
+}
+
+// ========== 补充缺失的 Solution 类 ==========
+class Solution {
+    public int pathSum(TreeNode root, int targetSum) {
+        Map<Long, Integer> prefixSumCount = new HashMap<>();
+        prefixSumCount.put(0L, 1);
+        return dfs(root, 0L, targetSum, prefixSumCount);
+    }
+
+    private int dfs(TreeNode node, long currentSum,
+                    int targetSum, Map<Long, Integer> prefixSumCount) {
+        if (node == null) return 0;
+
+        // 1. 更新从根到当前节点的路径和
+        currentSum += node.val;
+
+        // 2. 查找满足条件的前缀和数量
+        int count = prefixSumCount.getOrDefault(
+                        currentSum - targetSum, 0);
+
+        // 3. 将当前路径和加入 map
+        prefixSumCount.put(currentSum,
+            prefixSumCount.getOrDefault(currentSum, 0) + 1);
+
+        // 4. 递归左右子树
+        count += dfs(node.left, currentSum, targetSum, prefixSumCount);
+        count += dfs(node.right, currentSum, targetSum, prefixSumCount);
+
+        // 5. 回溯：移除当前路径和，防止影响其他分支
+        prefixSumCount.put(currentSum,
+            prefixSumCount.get(currentSum) - 1);
+
+        return count;
+    }
+}
+
+// ============================================
+
+public class TreeBuilder {
+    public static TreeNode buildTree(Integer[] arr) {
+        if (arr == null || arr.length == 0 || arr[0] == null) {
+            return null;
+        }
+        TreeNode root = new TreeNode(arr[0]);
+        Queue<TreeNode> queue = new LinkedList<>();
+        queue.offer(root);
+        int i = 1;
+        while (!queue.isEmpty() && i < arr.length) {
+            TreeNode current = queue.poll();
+            if (i < arr.length && arr[i] != null) {
+                current.left = new TreeNode(arr[i]);
+                queue.offer(current.left);
+            }
+            i++;
+            if (i < arr.length && arr[i] != null) {
+                current.right = new TreeNode(arr[i]);
+                queue.offer(current.right);
+            }
+            i++;
+        }
+        return root;
+    }
+
+    public static List<String> toLeetCodeFormat(TreeNode root) {
+        List<String> result = new ArrayList<>();
+        if (root == null) return result;
+
+        Queue<TreeNode> queue = new LinkedList<>();
+        queue.offer(root);
+
+        while (!queue.isEmpty()) {
+                TreeNode node = queue.poll();
+                if (node != null) {
+                    result.add(String.valueOf(node.val));
+                        queue.offer(node.left);   // 可能为 null
+                        queue.offer(node.right);  // 可能为 null
+                } else {
+                 result.add("null");
+        }
+    }
+
+   // 去除末尾多余的 null
+    while (result.get(result.size() - 1).equals("null")) {
+        result.remove(result.size() - 1);
+    }
+
+    return result;
+}
+    public static void printInOrder(TreeNode node) {
+        if (node == null) return;
+        printInOrder(node.left);
+        System.out.print(node.val + " ");
+        printInOrder(node.right);
+    }
+
+    public static void main(String[] args) {
+        Integer[] arr = {10, 5, -3, 3, 2, null, 11, 3, -2, null, 1};
+        TreeNode root = buildTree(arr);
+        //printInOrder(root);
+
+        List<String> treeList = toLeetCodeFormat(root);
+
+        for (String item : treeList) {
+                System.out.print(item + " ");
+        }
+
+        Solution solution = new Solution();
+        int result = solution.pathSum(root, 8);
+        System.out.println("路径数量: " + result); // 输出: 3
+    }
+}
+
+
+
+
+
+
